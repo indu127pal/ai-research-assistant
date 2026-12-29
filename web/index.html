@@ -1,0 +1,23 @@
+<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width">
+<title>Research Assistant</title>
+<style>:root{color-scheme:light dark}body{font:15px system-ui;max-width:800px;margin:2rem auto;padding:0 1rem}
+input{width:75%;padding:.5rem}button{padding:.5rem 1rem}pre{white-space:pre-wrap;overflow-wrap:anywhere}#trace{opacity:.7;font-size:13px}</style>
+<h1>Research Assistant</h1>
+<input id="q" placeholder="Ask a research question"> <button id="go">Research</button>
+<p id="meter"></p><pre id="trace"></pre><pre id="report"></pre>
+<script>
+go.onclick = () => {
+  if (!q.value.trim()) return;
+  go.disabled = true; trace.textContent = report.textContent = meter.textContent = "";
+  const es = new EventSource("/research?q=" + encodeURIComponent(q.value));
+  const stop = () => { es.close(); go.disabled = false; };
+  es.onerror = () => { trace.textContent += "Connection lost\n"; stop(); };
+  es.onmessage = ({ data }) => {
+    const e = JSON.parse(data);
+    if (e.type === "done") stop();
+    else if (e.type === "report") report.textContent = e.markdown;
+    else if (e.type === "usage") meter.textContent = `${e.tokens} tokens · $${e.cost.toFixed(4)} · ${(e.ms/1000).toFixed(1)}s`;
+    else trace.textContent += `[${e.agent ?? "error"}] ${e.tool ? e.tool + " " + JSON.stringify(e.args) : e.message}\n`;
+  };
+};
+</script>
